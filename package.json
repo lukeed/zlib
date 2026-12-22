@@ -1,0 +1,19 @@
+{
+  "name": "bzlib-dev",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "bench"
+  ],
+  "scripts": {
+    "bench": "bun run --cwd bench",
+    "build": "bun scripts/build.ts",
+    "format": "tidy up",
+    "test": "blood test --release && bun run build && bun test src",
+    "typecheck": "tsc -p tsconfig.test.json"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "7.0.2"
+  }
+}

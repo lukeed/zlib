@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["bun"],
+    "rootDir": "."
+  },
+  "include": ["src/*.ts", "scripts/*.ts", "bench/*.ts"]
+}
