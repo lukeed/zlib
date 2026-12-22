@@ -1,5 +1,16 @@
 {
   "name": "bench",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "start": "bun run.ts"
+  },
+  "dependencies": {
+    "fflate": "0.8.4",
+    "pako": "3.0.3"
+  },
+  "devDependencies": {
+    "playwright-core": "1.63.0",
+    "workerd": "1.20260701.1"
+  }
 }
