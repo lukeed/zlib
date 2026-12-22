@@ -4,6 +4,7 @@ extern service Host {
     fn emit(data: [u8]) = "emit"
 }
 
+@derive(Copy)
 enum Fault { Corrupt, Truncated, Checksum, Limit, Dictionary }
 
 /// Decodes the stream at the start of `src` and passes its output to `emit`.
