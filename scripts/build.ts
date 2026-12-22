@@ -15,7 +15,7 @@ for (let name of ["inflate", "deflate"]) {
   await $`blood build ${name} --opt 3 --emit cdylib --target wasm32-unknown-unknown -o ${file}`.cwd(
     ROOT,
   );
-  await $`wasm-opt -O3 --all-features --strip-debug --strip-producers ${file} -o ${file}`.cwd(
+  await $`wasm-opt -O3 --mvp-features --enable-simd --enable-bulk-memory --enable-bulk-memory-opt --enable-sign-ext --enable-nontrapping-float-to-int --enable-mutable-globals --strip-debug --strip-producers ${file} -o ${file}`.cwd(
     ROOT,
   );
 }
