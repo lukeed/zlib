@@ -1,0 +1,9 @@
+Package {
+    name: "deflate"
+    version: "0.0.0"
+    deps: [Dep { name: "crc", source: .Path { path: "../crc" } }]
+    ffi: Ffi {
+        symbols: ["deflate", "emit"]
+        common: Link { ld_flags: ["--allow-undefined"] }
+    }
+}

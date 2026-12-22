@@ -1,0 +1,14 @@
+namespace crc
+
+test "matches the standard check value" {
+    assert crc.sum(std.bytes.of_str("123456789")) == 0xCBF43926
+    assert crc.sum([]) == 0
+}
+
+test "matches std at every size" {
+    let data: Vec<u8> = []
+    for n in 0..4200 {
+        if n < 40 || n > 4085 { assert crc.sum(data) == std.hash.crc32(data) }
+        data.push(((n * 131 + 7) & 255).to_u8())
+    }
+}

@@ -1,0 +1,84 @@
+namespace inflate
+
+extern service Host {
+    fn emit(data: [u8]) = "emit"
+}
+
+enum Fault { Corrupt, Truncated, Checksum, Limit, Dictionary }
+
+/// Decodes the stream at the start of `src` and passes its output to `emit`.
+/// Returns the bytes consumed, or a negative fault. Formats: 0 raw, 1 zlib, 2 gzip member.
+@export("inflate")
+pub fn inflate(src: [u8], format: u32, limit: u32, size: u32) -> i32 needs { Host } {
+    let out: Vec<u8> = []
+    let used = try decode(src, format, limit.to_u64(), size.to_u64(), mut out)
+    match used {
+        .Ok(n) => {
+            Host.emit(out)
+            n.to_i32()
+        }
+        .Err(.Corrupt) => -1
+        .Err(.Truncated) => -2
+        .Err(.Checksum) => -3
+        .Err(.Limit) => -4
+        .Err(.Dictionary) => -5
+    }
+}
+
+fn decode(src: [u8], format: u32, limit: u64, size: u64, mut out: Vec<u8>) -> u64 fails { Fault } {
+    let start: u64 = if format == 0 { 0 } else if format == 1 { zlib(src)? } else { gzip(src)? }
+    let options = std.compress.deflate.Options { max_out: limit, max_blocks: std.u64.MAX, size_hint: size }
+    let scratch = std.compress.deflate.InflateScratch.new()
+    let done = try std.compress.deflate.inflate_consumed_with_scratch_into(src[start..src.len()], options, std.compress.deflate.WINDOW, mut scratch, mut out)
+    let end = match done {
+        .Ok(r) => start + r.consumed
+        .Err(.Truncated) => fail .Truncated
+        .Err(.OutputTooLarge) => fail .Limit
+        .Err(_) => fail .Corrupt
+    }
+    if format == 0 { return end }
+    if format == 1 {
+        if src.len() - end < 4 { fail .Truncated }
+        if std.bytes.load_u32_be(src, end) != std.compress.deflate.adler32(out) { fail .Checksum }
+        return end + 4
+    }
+    if src.len() - end < 8 { fail .Truncated }
+    if std.bytes.load_u32_le(src, end) != crc.sum(out) { fail .Checksum }
+    if std.bytes.load_u32_le(src, end + 4).to_u64() != out.len() { fail .Checksum }
+    end + 8
+}
+
+fn zlib(src: [u8]) -> u64 fails { Fault } {
+    if src.len() < 2 { fail .Truncated }
+    let head = (src[0].to_u32() << 8) | src[1].to_u32()
+    if src[0] & 15 != 8 || src[0] >> 4 > 7 || head % 31 != 0 { fail .Corrupt }
+    if src[1] & 32 != 0 { fail .Dictionary }
+    2
+}
+
+fn gzip(src: [u8]) -> u64 fails { Fault } {
+    if src.len() < 10 { fail .Truncated }
+    if src[0] != 31 || src[1] != 139 || src[2] != 8 || src[3] & 224 != 0 { fail .Corrupt }
+    let flags = src[3]
+    let at: u64 = 10
+    if flags & 4 != 0 {
+        if src.len() - at < 2 { fail .Truncated }
+        at += 2 + std.bytes.load_u16_le(src, at).to_u64()
+        if at > src.len() { fail .Truncated }
+    }
+    if flags & 8 != 0 { at = text(src, at)? }
+    if flags & 16 != 0 { at = text(src, at)? }
+    if flags & 2 != 0 {
+        if src.len() - at < 2 { fail .Truncated }
+        let sum = crc.sum(src[0..at]) & 65535
+        if std.bytes.load_u16_le(src, at).to_u32() != sum { fail .Checksum }
+        at += 2
+    }
+    at
+}
+
+/// The offset after the NUL-terminated text at `from`.
+fn text(src: [u8], from: u64) -> u64 fails { Fault } {
+    for at in from..src.len() { if src[at] == 0 { return at + 1 } }
+    fail .Truncated
+}

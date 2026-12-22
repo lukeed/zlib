@@ -1,0 +1,40 @@
+namespace crc
+
+const LANES: u64 = 8
+
+/// CRC-32 (IEEE). It builds its tables on each call, because `std.hash.crc32` adds 20 KB of
+/// tables that gzip and brotli cannot compress.
+pub fn sum(data: [u8]) -> u32 {
+    let table: [u32; 2048] = [0; 2048]
+    for n in 0..256 {
+        let c = n.to_u32()
+        for _ in 0..8 { c = if c & 1 != 0 { (c >> 1) ^ 0xEDB88320 } else { c >> 1 } }
+        table[n] = c
+    }
+    let state: u32 = 0xFFFFFFFF
+    let at: u64 = 0
+    if data.len() >= 4096 {
+        for n in 256..2048 {
+            let c = table[n - 256]
+            table[n] = table[(c & 255).to_u64()] ^ (c >> 8)
+        }
+        while data.len() - at >= LANES {
+            let lo = std.bytes.load_u32_le(data, at) ^ state
+            let hi = std.bytes.load_u32_le(data, at + 4)
+            state = table[1792 + (lo & 255).to_u64()]
+                ^ table[1536 + ((lo >> 8) & 255).to_u64()]
+                ^ table[1280 + ((lo >> 16) & 255).to_u64()]
+                ^ table[1024 + (lo >> 24).to_u64()]
+                ^ table[768 + (hi & 255).to_u64()]
+                ^ table[512 + ((hi >> 8) & 255).to_u64()]
+                ^ table[256 + ((hi >> 16) & 255).to_u64()]
+                ^ table[(hi >> 24).to_u64()]
+            at += LANES
+        }
+    }
+    while at < data.len() {
+        state = table[((state ^ data[at].to_u32()) & 255).to_u64()] ^ (state >> 8)
+        at += 1
+    }
+    state ^ 0xFFFFFFFF
+}
