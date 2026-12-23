@@ -1,6 +1,6 @@
 {
   "name": "@lukeed/zlib",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Fast raw, zlib & gzip compression in WebAssembly, for browsers and edge runtimes.",
   "type": "module",
   "sideEffects": false,
