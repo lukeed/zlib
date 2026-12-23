@@ -12,6 +12,10 @@
     "url": "https://lukeed.com"
   },
   "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
     "./inflate": {
       "types": "./inflate.d.ts",
       "default": "./inflate.js"

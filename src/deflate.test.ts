@@ -58,3 +58,11 @@ test("init finds the module", async () => {
   let loaded = await Deflate.init();
   expect(loaded.gzip(SAMPLES.text)).toEqual(deflate.gzip(SAMPLES.text));
 });
+
+test("exports both halves together", async () => {
+  let zlib = await import("../dist/index.js");
+  let deflate = await zlib.Deflate.init();
+  let inflate = await zlib.Inflate.init();
+  let data = new TextEncoder().encode("hello");
+  expect(inflate.gzip(deflate.gzip(data))).toEqual(data);
+});

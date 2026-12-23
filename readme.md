@@ -14,25 +14,32 @@ bun add @lukeed/zlib
 
 ## Usage
 
-Inflate & deflate are separate, so you only ship what you use.
-
-| Import                 | WebAssembly |  gzip | brotli |
-| ---------------------- | ----------: | ----: | -----: |
-| `@lukeed/zlib/inflate` |       63 KB | 26 KB |  22 KB |
-| `@lukeed/zlib/deflate` |      123 KB | 49 KB |  40 KB |
-
 ```ts
-import { Deflate } from "@lukeed/zlib/deflate";
-import { Inflate } from "@lukeed/zlib/inflate";
+import * as zlib from "@lukeed/zlib";
 
-let deflate = await Deflate.init();
-let inflate = await Inflate.init();
+let deflate = await zlib.Deflate.init();
+let inflate = await zlib.Inflate.init();
 
 let packed = deflate.gzip(new TextEncoder().encode("hello"), 9);
 let data = inflate.gzip(packed);
 ```
 
 Only `init` is async. Create one instance and reuse it.
+
+### Inflate or deflate only
+
+Each half has its own WebAssembly file, and outside Workers it only loads when you call `init`. Bundlers drop the JavaScript you don't use.
+
+But Wrangler uploads both WebAssembly files if you import `@lukeed/zlib`, even if you only use one. So in a Worker, import the half you need:
+
+```ts
+import { Inflate } from "@lukeed/zlib/inflate";
+```
+
+| Import                 | WebAssembly |  gzip | brotli |
+| ---------------------- | ----------: | ----: | -----: |
+| `@lukeed/zlib/inflate` |       63 KB | 26 KB |  22 KB |
+| `@lukeed/zlib/deflate` |      123 KB | 49 KB |  40 KB |
 
 ### Loading WebAssembly
 
