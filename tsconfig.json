@@ -9,5 +9,5 @@
     "rootDir": "src",
     "outDir": "dist"
   },
-  "include": ["src/inflate.ts", "src/deflate.ts"]
+  "include": ["src/inflate.ts", "src/deflate.ts", "src/load/load.d.ts"]
 }

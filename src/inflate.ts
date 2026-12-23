@@ -1,3 +1,5 @@
+import find from "#inflate";
+
 import { Engine } from "./engine.js";
 
 import type { Bytes } from "./engine.js";
@@ -72,17 +74,22 @@ export class InflateError extends Error {
  *
  * ```ts
  * import { Inflate } from "bzlib/inflate";
- * import wasm from "bzlib/inflate.wasm";
  *
- * let inflate = new Inflate(wasm);
+ * let inflate = await Inflate.load();
  * let data = inflate.gzip(bytes);
  * ```
  */
 export class Inflate {
   #engine: Engine<Exports>;
 
+  /** Use a module that you compiled yourself. Prefer `Inflate.load()`. */
   constructor(wasm: WebAssembly.Module) {
     this.#engine = new Engine(wasm);
+  }
+
+  /** Find and compile the package's own `inflate.wasm`. */
+  static async load(): Promise<Inflate> {
+    return new Inflate(await find());
   }
 
   /** Decompress one raw deflate stream (RFC 1951). */

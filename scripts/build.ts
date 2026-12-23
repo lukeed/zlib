@@ -23,6 +23,12 @@ for (let name of ["inflate", "deflate"]) {
 await $`bun --bun tsc -p tsconfig.json`.cwd(ROOT);
 for (let file of ["license", "notices.md", "readme.md"])
   await copyFile(join(ROOT, file), join(OUT, file));
+for (let name of ["inflate", "deflate"])
+  for (let kind of ["source", "file", "node", "fetch"])
+    await copyFile(
+      join(ROOT, `src/load/${name}.${kind}.js`),
+      join(OUT, `${name}.${kind}.js`),
+    );
 await copyFile(join(ROOT, "src/wasm.d.ts"), join(OUT, "wasm.d.ts"));
 await writeFile(
   join(OUT, "package.json"),

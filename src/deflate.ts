@@ -1,3 +1,5 @@
+import find from "#deflate";
+
 import { Engine } from "./engine.js";
 
 import type { Bytes } from "./engine.js";
@@ -14,17 +16,22 @@ export type Level = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
  *
  * ```ts
  * import { Deflate } from "bzlib/deflate";
- * import wasm from "bzlib/deflate.wasm";
  *
- * let deflate = new Deflate(wasm);
+ * let deflate = await Deflate.load();
  * let bytes = deflate.gzip(data, 9);
  * ```
  */
 export class Deflate {
   #engine: Engine<Exports>;
 
+  /** Use a module that you compiled yourself. Prefer `Deflate.load()`. */
   constructor(wasm: WebAssembly.Module) {
     this.#engine = new Engine(wasm);
+  }
+
+  /** Find and compile the package's own `deflate.wasm`. */
+  static async load(): Promise<Deflate> {
+    return new Deflate(await find());
   }
 
   /** Compress to a raw deflate stream (RFC 1951). */

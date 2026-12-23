@@ -30,5 +30,21 @@
     },
     "./package.json": "./package.json"
   },
-  "keywords": ["deflate", "gzip", "inflate", "wasm", "zlib"]
+  "keywords": ["deflate", "gzip", "inflate", "wasm", "zlib"],
+  "imports": {
+    "#inflate": {
+      "workerd": "./inflate.source.js",
+      "bun": "./inflate.file.js",
+      "deno": "./inflate.node.js",
+      "node": "./inflate.node.js",
+      "default": "./inflate.fetch.js"
+    },
+    "#deflate": {
+      "workerd": "./deflate.source.js",
+      "bun": "./deflate.file.js",
+      "deno": "./deflate.node.js",
+      "node": "./deflate.node.js",
+      "default": "./deflate.fetch.js"
+    }
+  }
 }

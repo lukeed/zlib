@@ -213,3 +213,8 @@ test("still works after a large output", () => {
     bytes(Buffer.from("after")),
   );
 });
+
+test("load finds the module", async () => {
+  let loaded = await Inflate.load();
+  expect(loaded.gzip(bytes(gzipSync(SAMPLES.text)))).toEqual(SAMPLES.text);
+});

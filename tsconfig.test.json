@@ -6,5 +6,5 @@
     "types": ["bun"],
     "rootDir": "."
   },
-  "include": ["src/*.ts", "scripts/*.ts", "bench/*.ts"]
+  "include": ["src/*.ts", "scripts/*.ts", "bench/*/*.ts", "src/load/load.d.ts"]
 }
