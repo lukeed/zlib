@@ -1,11 +1,11 @@
 {
-  "name": "bzlib",
+  "name": "@lukeed/zlib",
   "version": "0.0.0",
   "description": "Fast raw, zlib & gzip compression in WebAssembly, for browsers and edge runtimes.",
   "type": "module",
   "sideEffects": false,
   "license": "MIT",
-  "repository": "lukeed/bzlib",
+  "repository": "lukeed/zlib",
   "author": {
     "name": "Luke Edwards",
     "email": "luke.edwards05@gmail.com",
