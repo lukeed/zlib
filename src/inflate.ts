@@ -73,22 +73,22 @@ export class InflateError extends Error {
  * Decompresses raw deflate, zlib & gzip data.
  *
  * ```ts
- * import { Inflate } from "bzlib/inflate";
+ * import { Inflate } from "@lukeed/zlib/inflate";
  *
- * let inflate = await Inflate.load();
+ * let inflate = await Inflate.init();
  * let data = inflate.gzip(bytes);
  * ```
  */
 export class Inflate {
   #engine: Engine<Exports>;
 
-  /** Use a module that you compiled yourself. Prefer `Inflate.load()`. */
+  /** Use a module that you compiled yourself. Prefer `Inflate.init()`. */
   constructor(wasm: WebAssembly.Module) {
     this.#engine = new Engine(wasm);
   }
 
   /** Find and compile the package's own `inflate.wasm`. */
-  static async load(): Promise<Inflate> {
+  static async init(): Promise<Inflate> {
     return new Inflate(await find());
   }
 

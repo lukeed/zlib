@@ -54,7 +54,7 @@ test("rejects bad levels", () => {
     expect(() => deflate.raw(SAMPLES.byte, level as Level)).toThrow(RangeError);
 });
 
-test("load finds the module", async () => {
-  let loaded = await Deflate.load();
+test("init finds the module", async () => {
+  let loaded = await Deflate.init();
   expect(loaded.gzip(SAMPLES.text)).toEqual(deflate.gzip(SAMPLES.text));
 });

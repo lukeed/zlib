@@ -15,22 +15,22 @@ export type Level = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
  * Compresses data as raw deflate, zlib or gzip.
  *
  * ```ts
- * import { Deflate } from "bzlib/deflate";
+ * import { Deflate } from "@lukeed/zlib/deflate";
  *
- * let deflate = await Deflate.load();
+ * let deflate = await Deflate.init();
  * let bytes = deflate.gzip(data, 9);
  * ```
  */
 export class Deflate {
   #engine: Engine<Exports>;
 
-  /** Use a module that you compiled yourself. Prefer `Deflate.load()`. */
+  /** Use a module that you compiled yourself. Prefer `Deflate.init()`. */
   constructor(wasm: WebAssembly.Module) {
     this.#engine = new Engine(wasm);
   }
 
   /** Find and compile the package's own `deflate.wasm`. */
-  static async load(): Promise<Deflate> {
+  static async init(): Promise<Deflate> {
     return new Deflate(await find());
   }
 

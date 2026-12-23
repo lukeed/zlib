@@ -214,7 +214,7 @@ test("still works after a large output", () => {
   );
 });
 
-test("load finds the module", async () => {
-  let loaded = await Inflate.load();
+test("init finds the module", async () => {
+  let loaded = await Inflate.init();
   expect(loaded.gzip(bytes(gzipSync(SAMPLES.text)))).toEqual(SAMPLES.text);
 });
