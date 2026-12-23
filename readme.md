@@ -21,22 +21,45 @@ Inflate & deflate are separate, so you only ship what you use.
 | `bzlib/inflate` |       63 KB | 26 KB |  22 KB |
 | `bzlib/deflate` |      123 KB | 49 KB |  40 KB |
 
-In a Worker, or any bundler that imports Wasm as a compiled module:
-
 ```ts
 import { Deflate } from "bzlib/deflate";
 import { Inflate } from "bzlib/inflate";
-import deflateWasm from "bzlib/deflate.wasm";
-import inflateWasm from "bzlib/inflate.wasm";
 
-let deflate = new Deflate(deflateWasm);
-let inflate = new Inflate(inflateWasm);
+let deflate = await Deflate.load();
+let inflate = await Inflate.load();
 
 let packed = deflate.gzip(new TextEncoder().encode("hello"), 9);
 let data = inflate.gzip(packed);
 ```
 
-In a browser, serve the `.wasm` file and compile it yourself:
+Only `load` is async. Create one instance and reuse it.
+
+### Loading WebAssembly
+
+`load` finds the `.wasm` file for you:
+
+- Workers use `import source`, the [new standard way](https://github.com/tc39/proposal-source-phase-imports).
+- Node & Deno use it too, and read the file from disk if they're too old for it.
+- Bun reads the file from disk.
+- Browsers fetch it.
+
+If that doesn't suit your setup, pass a compiled module instead. With `import source`:
+
+```ts
+import source wasm from "bzlib/inflate.wasm";
+
+let inflate = new Inflate(wasm);
+```
+
+In a bundler that imports Wasm as a compiled module:
+
+```ts
+import wasm from "bzlib/inflate.wasm";
+
+let inflate = new Inflate(wasm);
+```
+
+In a browser, when you serve the file yourself:
 
 ```ts
 let inflate = new Inflate(
@@ -44,7 +67,7 @@ let inflate = new Inflate(
 );
 ```
 
-In Node, Bun or Deno, read it from disk:
+From disk:
 
 ```ts
 import { readFile } from "node:fs/promises";
@@ -53,16 +76,14 @@ let file = new URL(import.meta.resolve("bzlib/inflate.wasm"));
 let inflate = new Inflate(await WebAssembly.compile(await readFile(file)));
 ```
 
-Every call is synchronous. Create one instance and reuse it.
-
 ## API
 
-### `new Deflate(wasm)`
+### `Deflate.load()` or `new Deflate(wasm)`
 
 - `raw(data, level?)`, `zlib(data, level?)` and `gzip(data, level?)` return a new `Uint8Array`.
 - `level` goes from `0` (store) to `9` (smallest). The default is `6`.
 
-### `new Inflate(wasm)`
+### `Inflate.load()` or `new Inflate(wasm)`
 
 - `raw(bytes, options?)` and `zlib(bytes, options?)` decode exactly one stream. Extra data after it is an error.
 - `gzip(bytes, options?)` decodes a whole gzip file. It joins multiple members and allows zero padding.
@@ -91,18 +112,18 @@ Bad input throws an `InflateError`. Its `code` is one of `"corrupt"`, `"truncate
 
 ## Benchmarks
 
-Four files (4.9 MB total), and 800 slices of up to 1 KB each. Times are medians in Chromium 153 on a shared AMD EPYC 9V45 machine. `streams` is the built-in `CompressionStream` & `DecompressionStream`.
+Four files (4.9 MB total), and 750 slices of 1 KB each. Times are medians in Chromium 153 on a shared AMD EPYC 9V45 machine, at level 6. `streams` is the built-in `CompressionStream` & `DecompressionStream`.
 
 | Task          |       bzlib |   fflate |     pako |  streams |
 | ------------- | ----------: | -------: | -------: | -------: |
-| inflate large |  **6.6 ms** |  29.0 ms |  22.2 ms |  23.0 ms |
-| deflate large | **33.5 ms** | 121.1 ms | 139.6 ms | 106.5 ms |
-| inflate small |  **4.8 ms** |  91.9 ms |  21.3 ms | 436.5 ms |
-| deflate small | **11.1 ms** |  72.6 ms | 137.3 ms | 387.4 ms |
+| inflate large |  **5.9 ms** |  30.8 ms |  21.1 ms |  15.2 ms |
+| deflate large | **46.4 ms** | 110.8 ms | 123.1 ms |  78.7 ms |
+| inflate small |  **5.2 ms** |  99.5 ms |  16.4 ms | 251.8 ms |
+| deflate small | **15.6 ms** |  52.4 ms |  92.6 ms | 276.9 ms |
 
-The caveat is size. `fflate` is under 5 KB gzipped, so use that if download size matters more than speed. In Bun, the built-in stream is also a bit faster at inflating large files.
+The caveat is size. `fflate` is under 5 KB gzipped, so use that if download size matters more than speed.
 
-Run `bun run build && bun run bench start` to test Bun, Chromium & workerd on your machine.
+There's more in [`bench/`](bench/readme.md), with Node, Bun, `workerd`, and native C, Rust, Go, Zig, Python & Blood.
 
 ## Build
 
