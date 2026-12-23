@@ -3,13 +3,19 @@ import { join } from "node:path";
 import type { Result } from "./run";
 
 const ROOT = join(import.meta.dir, "..");
-const TASKS = [
-  "inflate large",
-  "inflate small",
-  "deflate large 1",
-  "deflate large 6",
-  "deflate large 9",
-  "deflate small 6",
+const ZLIB = [
+  "zlib inflate large",
+  "zlib inflate small",
+  "zlib deflate large 1",
+  "zlib deflate large 6",
+  "zlib deflate large 9",
+  "zlib deflate small 6",
+];
+const RAW = [
+  "raw inflate large",
+  "raw inflate small",
+  "raw deflate large 6",
+  "raw deflate small 6",
 ];
 const NATIVE = ["Blood", "Zig", "Rust", "Go", "Python"];
 
@@ -30,50 +36,60 @@ let lines = [
   "Times are medians in milliseconds, and lower is better.",
 ];
 
-for (let name of Object.keys(runs)) {
-  if (NATIVE.includes(name)) continue;
-  lines.push("", `## ${name}`, "", ...speed([name]));
-}
+for (let name of Object.keys(runs))
+  if (!NATIVE.includes(name)) lines.push("", `## ${name}`, ...both([name]));
 lines.push(
   "",
   "## Across languages",
   "",
-  "Native code, next to `bzlib` in Node.",
-  "",
-  ...speed(NATIVE, "Node"),
+  "Native code, next to `@lukeed/zlib` in Node.",
+  ...both(NATIVE, "Node"),
   "",
   "## Output size",
   "",
-  "In KB.",
+  "In KB, for zlib. A raw stream is 6 bytes smaller for each input.",
   "",
   ...sizes(),
 );
 await Bun.write(join(ROOT, "results.md"), `${lines.join("\n")}\n`);
 
-function speed(names: string[], base?: string): string[] {
+function both(names: string[], base?: string): string[] {
+  return [
+    "",
+    "### Raw DEFLATE",
+    "",
+    ...speed(RAW, names, base),
+    "",
+    "### zlib",
+    "",
+    ...speed(ZLIB, names, base),
+  ];
+}
+
+function speed(tasks: string[], names: string[], base?: string): string[] {
   let rows: [string, string[]][] = [];
   let add = (label: string, name: string, library: string) =>
     rows.push([
       label,
-      TASKS.map((task) => {
+      tasks.map((task) => {
         let row = runs[name].find(
           (row) => row.library === library && row.task === task,
         );
         return row ? row.ms.toFixed(1) : "—";
       }),
     ]);
-  if (base) add(`**bzlib** (${base})`, base, "bzlib");
+  if (base) add(`**@lukeed/zlib** (${base})`, base, "@lukeed/zlib");
   for (let name of names) {
     for (let library of new Set(runs[name]?.map((row) => row.library))) {
-      let label = library === "bzlib" ? "**bzlib**" : library;
+      let label = library === "@lukeed/zlib" ? "**@lukeed/zlib**" : library;
       add(base ? `${label} — ${name}` : label, name, library);
     }
   }
-  return table(["Library", ...TASKS], rows);
+  return table(["Library", ...tasks.map(short)], rows);
 }
 
 function sizes(): string[] {
-  let tasks = TASKS.filter((task) => task.startsWith("deflate"));
+  let tasks = ZLIB.filter((task) => task.includes("deflate"));
   let rows: [string, string[]][] = [];
   for (let name of ["Node", ...NATIVE]) {
     for (let library of new Set(runs[name]?.map((row) => row.library))) {
@@ -86,7 +102,7 @@ function sizes(): string[] {
       rows.push([`${library} — ${name}`, cells]);
     }
   }
-  return table(["Library", ...tasks], rows);
+  return table(["Library", ...tasks.map(short)], rows);
 }
 
 function table(head: string[], rows: [string, string[]][]): string[] {
@@ -95,4 +111,9 @@ function table(head: string[], rows: [string, string[]][]): string[] {
     `| --- |${" ---: |".repeat(head.length - 1)}`,
     ...rows.map(([label, cells]) => `| ${label} | ${cells.join(" | ")} |`),
   ];
+}
+
+/** Drops the format, which the heading has. */
+function short(task: string): string {
+  return task.slice(task.indexOf(" ") + 1);
 }

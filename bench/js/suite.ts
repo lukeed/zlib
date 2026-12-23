@@ -17,10 +17,12 @@ export type Row = {
 
 type Output = Uint8Array | Promise<Uint8Array>;
 
+export type Format = "zlib" | "raw";
+
 export type Codec = {
-  pack: (data: Data, level: Level) => Output;
-  unpack: (data: Data) => Output;
-  /** Leave out if the library has one fixed level. */
+  pack: (data: Data, level: Level, format: Format) => Output;
+  unpack: (data: Data, format: Format) => Output;
+  /** Leave out if the library takes any level. */
   levels?: Level[];
 };
 
@@ -32,11 +34,17 @@ export type Input = {
   now?: () => Promise<number>;
 };
 
-const TASKS: [group: string, level: Level][] = [
-  ["large", 1],
-  ["large", 6],
-  ["large", 9],
-  ["small", 6],
+const STREAMS = { zlib: "deflate", raw: "deflate-raw" } as const;
+
+type Task = [format: Format, group: string, level: Level];
+
+const TASKS: Task[] = [
+  ["zlib", "large", 1],
+  ["zlib", "large", 6],
+  ["zlib", "large", 9],
+  ["zlib", "small", 6],
+  ["raw", "large", 6],
+  ["raw", "small", 6],
 ];
 
 /** Checks and times every library over the same files. */
@@ -45,57 +53,78 @@ export async function run(input: Input): Promise<Row[]> {
   let i = new Inflate(input.inflate);
   let d = new Deflate(input.deflate);
   let codecs: Record<string, Codec> = {
-    bzlib: {
-      pack: (data, level) => d.zlib(data, level),
-      unpack: (data) => i.zlib(data),
+    "@lukeed/zlib": {
+      pack: (data, level, format) => d[format](data, level),
+      unpack: (data, format) => i[format](data),
     },
     fflate: {
-      pack: (data, level) => fflate.zlibSync(data, { level }),
-      unpack: (data) => fflate.unzlibSync(data),
+      pack: (data, level, format) =>
+        format === "raw"
+          ? fflate.deflateSync(data, { level })
+          : fflate.zlibSync(data, { level }),
+      unpack: (data, format) =>
+        format === "raw" ? fflate.inflateSync(data) : fflate.unzlibSync(data),
     },
     pako: {
-      pack: (data, level) => pako.deflate(data, { level }),
-      unpack: (data) => pako.inflate(data),
+      pack: (data, level, format) =>
+        format === "raw"
+          ? pako.deflateRaw(data, { level })
+          : pako.deflate(data, { level }),
+      unpack: (data, format) =>
+        format === "raw" ? pako.inflateRaw(data) : pako.inflate(data),
     },
     "Compression Streams": {
-      pack: (data) => pipe(data, new CompressionStream("deflate")),
-      unpack: (data) => pipe(data, new DecompressionStream("deflate")),
+      pack: (data, _, format) =>
+        pipe(data, new CompressionStream(STREAMS[format])),
+      unpack: (data, format) =>
+        pipe(data, new DecompressionStream(STREAMS[format])),
       levels: [6],
     },
     ...extra,
   };
   let rows: Row[] = [];
   for (let [library, { pack, unpack, levels }] of Object.entries(codecs)) {
-    for (let [group, file] of Object.entries(groups)) {
-      let inputs = parse(file);
-      for (let { data, packed } of inputs)
-        if (!same(await unpack(packed), data))
-          throw new Error(`${library} inflates ${group} wrong`);
-      let ms = await time(now, async () => {
-        for (let { packed } of inputs) await unpack(packed);
-      });
-      rows.push({ library, task: `inflate ${group}`, ms, bytes: 0 });
+    for (let format of ["zlib", "raw"] as const) {
+      for (let [group, file] of Object.entries(groups)) {
+        let inputs = parse(file, format);
+        for (let { data, packed } of inputs)
+          if (!same(await unpack(packed, format), data))
+            throw new Error(`${library} inflates ${format} ${group} wrong`);
+        let ms = await time(now, async () => {
+          for (let { packed } of inputs) await unpack(packed, format);
+        });
+        rows.push({
+          library,
+          task: `${format} inflate ${group}`,
+          ms,
+          bytes: 0,
+        });
+      }
     }
-    for (let [group, level] of TASKS) {
+    for (let [format, group, level] of TASKS) {
       if (levels && !levels.includes(level)) continue;
-      let inputs = parse(groups[group]);
+      let inputs = parse(groups[group], format);
       let bytes = 0;
       for (let { data } of inputs) {
-        let output = await pack(data, level);
+        let output = await pack(data, level, format);
         bytes += output.length;
-        if (!same(pako.inflate(output), data))
-          throw new Error(`${library} deflates ${group} wrong`);
+        let back =
+          format === "raw" ? pako.inflateRaw(output) : pako.inflate(output);
+        if (!same(back, data))
+          throw new Error(`${library} deflates ${format} ${group} wrong`);
       }
       let ms = await time(now, async () => {
-        for (let { data } of inputs) await pack(data, level);
+        for (let { data } of inputs) await pack(data, level, format);
       });
-      rows.push({ library, task: `deflate ${group} ${level}`, ms, bytes });
+      let task = `${format} deflate ${group} ${level}`;
+      rows.push({ library, task, ms, bytes });
     }
   }
   return rows;
 }
 
-function parse(file: Data) {
+/** A raw stream is a zlib stream without its header and checksum. */
+function parse(file: Data, format: Format) {
   let view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   let output: { data: Data; packed: Data }[] = [];
   let at = 4;
@@ -104,7 +133,11 @@ function parse(file: Data) {
     let length = view.getUint32(at + 4, true);
     at += 8;
     let data = file.slice(at, (at += size));
-    output.push({ data, packed: file.slice(at, (at += length)) });
+    let packed = file.slice(at, (at += length));
+    output.push({
+      data,
+      packed: format === "raw" ? packed.slice(2, -4) : packed,
+    });
   }
   return output;
 }

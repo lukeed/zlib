@@ -14,6 +14,7 @@ export type Result = {
 
 const ROOT = join(import.meta.dir, "..");
 const DATA = join(ROOT, "out/data");
+const ROUNDS = 3;
 
 $.cwd(ROOT);
 
@@ -50,11 +51,17 @@ let jobs: Record<string, () => Promise<Row[]>> = {
   Go: () => $`out/bin/go ${DATA}`.json(),
   Python: () => $`python3 python/main.py ${DATA}`.json(),
 };
-for (let [name, job] of Object.entries(jobs)) {
-  if (only.length && !only.includes(name)) continue;
-  let start = performance.now();
-  output.runs[name] = await job();
-  console.log(name, `${((performance.now() - start) / 1000).toFixed(1)}s`);
+// Other work on the machine can slow one round, so keep the best of three.
+for (let round = 1; round <= ROUNDS; round++) {
+  for (let [name, job] of Object.entries(jobs)) {
+    if (only.length && !only.includes(name)) continue;
+    let start = performance.now();
+    let rows = await job();
+    let best = (output.runs[name] ??= rows);
+    for (let [n, row] of rows.entries()) if (row.ms < best[n].ms) best[n] = row;
+    let seconds = ((performance.now() - start) / 1000).toFixed(1);
+    console.log(`${name} ${round}/${ROUNDS}: ${seconds}s`);
+  }
 }
 output.load.push(loadavg()[0]);
 await Bun.write(

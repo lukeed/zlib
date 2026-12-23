@@ -7,39 +7,61 @@ fn main() needs { std.sys.Host } fails { std.sys.IoError } {
         let dir = std.os.args()[0]
         let large = parse(std.sys.Fs.read_os(std.path.OsPath.from_str("${dir}/large.bin"))?)
         let small = parse(std.sys.Fs.read_os(std.path.OsPath.from_str("${dir}/small.bin"))?)
-        inflate("large", large)?
-        inflate("small", small)?
-        deflate("large", large, 1)?
-        deflate("large", large, 6)?
-        deflate("large", large, 9)?
-        deflate("small", small, 6)?
+        inflate("large", large, false)?
+        inflate("small", small, false)?
+        inflate("large", strip(large), true)?
+        inflate("small", strip(small), true)?
+        deflate("large", large, 1, false)?
+        deflate("large", large, 6, false)?
+        deflate("large", large, 9, false)?
+        deflate("small", small, 6, false)?
+        deflate("large", large, 6, true)?
+        deflate("small", small, 6, true)?
     }
 }
 
-fn unpack(input: Input) -> Vec<u8> {
-    let options = std.compress.deflate.Options { max_out: input.data.len(), size_hint: input.data.len() }
-    let done = try std.compress.deflate.inflate_zlib(input.packed, options)
-    match done {
-        .Ok(out) => out
-        .Err(_) => []
+fn unpack(packed: [u8], size: u64, raw: bool) -> Vec<u8> {
+    let options = std.compress.deflate.Options { max_out: size, size_hint: size }
+    if raw { return std.compress.deflate.inflate(packed, options) ?? [] }
+    std.compress.deflate.inflate_zlib(packed, options) ?? []
+}
+
+fn pack(data: [u8], level: u8, raw: bool) -> Vec<u8> {
+    if raw { return std.compress.deflate.deflate_level(data, level) }
+    std.compress.deflate.deflate_zlib_level(data, level)
+}
+
+/// A raw stream is a zlib stream without its header and checksum.
+fn strip(inputs: Vec<Input>) -> Vec<Input> {
+    let output: Vec<Input> = []
+    for input in inputs {
+        output.push(Input { data: input.data.clone(), packed: input.packed[2..input.packed.len() - 4].to_vec() })
     }
+    output
 }
 
-fn inflate(group: str, inputs: Vec<Input>) needs { std.sys.Stdio } fails { std.sys.IoError } {
-    for input in inputs { assert unpack(input) == input.data }
-    let ns = measure(|| { for input in inputs { unpack(input).len().black_box() } })
-    std.sys.Stdio.write_out("inflate ${group}\t${ns}\t0\n")?
+fn inflate(group: str, inputs: Vec<Input>, raw: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for input in inputs { assert unpack(input.packed, input.data.len(), raw) == input.data }
+    let ns = measure(|| {
+        for input in inputs {
+            let out = unpack(input.packed, input.data.len(), raw)
+            out[out.len() - 1].black_box()
+        }
+    })
+    let format = if raw { "raw" } else { "zlib" }
+    std.sys.Stdio.write_out("${format} inflate ${group}\t${ns}\t0\n")?
 }
 
-fn deflate(group: str, inputs: Vec<Input>, level: u8) needs { std.sys.Stdio } fails { std.sys.IoError } {
+fn deflate(group: str, inputs: Vec<Input>, level: u8, raw: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {
     let size: u64 = 0
     for input in inputs {
-        let packed = std.compress.deflate.deflate_zlib_level(input.data, level)
+        let packed = pack(input.data, level, raw)
         size += packed.len()
-        assert unpack(Input { data: input.data.clone(), packed: packed }) == input.data
+        assert unpack(packed, input.data.len(), raw) == input.data
     }
-    let ns = measure(|| { for input in inputs { std.compress.deflate.deflate_zlib_level(input.data, level).len().black_box() } })
-    std.sys.Stdio.write_out("deflate ${group} ${level}\t${ns}\t${size}\n")?
+    let ns = measure(|| { for input in inputs { pack(input.data, level, raw).len().black_box() } })
+    let format = if raw { "raw" } else { "zlib" }
+    std.sys.Stdio.write_out("${format} deflate ${group} ${level}\t${ns}\t${size}\n")?
 }
 
 fn measure(call: || -> ()) -> u64 {

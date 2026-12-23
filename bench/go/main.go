@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/flate"
 	"compress/zlib"
 	"encoding/binary"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"time"
 
+	fastflate "github.com/klauspost/compress/flate"
 	fast "github.com/klauspost/compress/zlib"
 )
 
@@ -23,6 +25,11 @@ type row struct {
 	Bytes   int     `json:"bytes"`
 }
 
+type task struct {
+	group string
+	level int
+}
+
 type codec struct {
 	name   string
 	pack   func(data []byte, level int) []byte
@@ -32,46 +39,58 @@ type codec struct {
 func main() {
 	groups := map[string][]input{"large": read("large"), "small": read("small")}
 	rows := []row{}
-	for _, c := range []codec{standard(), klauspost()} {
-		for _, group := range []string{"large", "small"} {
-			inputs := groups[group]
-			for _, i := range inputs {
-				check(bytes.Equal(c.unpack(i.packed, len(i.data)), i.data), c.name)
-			}
-			ms := measure(func() {
-				for _, i := range inputs {
-					c.unpack(i.packed, len(i.data))
+	for _, f := range []struct {
+		name   string
+		codecs []codec
+		tasks  []task
+	}{
+		{"zlib", []codec{standard(), klauspost()}, []task{{"large", 1}, {"large", 6}, {"large", 9}, {"small", 6}}},
+		{"raw", []codec{standardRaw(), klauspostRaw()}, []task{{"large", 6}, {"small", 6}}},
+	} {
+		for _, c := range f.codecs {
+			for _, group := range []string{"large", "small"} {
+				inputs := groups[group]
+				packed := make([][]byte, len(inputs))
+				for n, i := range inputs {
+					packed[n] = i.packed
+					if f.name == "raw" {
+						// A raw stream is a zlib stream without its header and checksum.
+						packed[n] = i.packed[2 : len(i.packed)-4]
+					}
+					check(bytes.Equal(c.unpack(packed[n], len(i.data)), i.data), c.name)
 				}
-			})
-			rows = append(rows, row{c.name, "inflate " + group, ms, 0})
-		}
-		for _, task := range []struct {
-			group string
-			level int
-		}{{"large", 1}, {"large", 6}, {"large", 9}, {"small", 6}} {
-			inputs := groups[task.group]
-			total := 0
-			for _, i := range inputs {
-				output := c.pack(i.data, task.level)
-				total += len(output)
-				check(bytes.Equal(standard().unpack(output, len(i.data)), i.data), c.name)
+				ms := measure(func() {
+					for n, i := range inputs {
+						c.unpack(packed[n], len(i.data))
+					}
+				})
+				rows = append(rows, row{c.name, f.name + " inflate " + group, ms, 0})
 			}
-			ms := measure(func() {
+			for _, t := range f.tasks {
+				inputs := groups[t.group]
+				total := 0
 				for _, i := range inputs {
-					c.pack(i.data, task.level)
+					output := c.pack(i.data, t.level)
+					total += len(output)
+					check(bytes.Equal(f.codecs[0].unpack(output, len(i.data)), i.data), c.name)
 				}
-			})
-			rows = append(rows, row{c.name, fmt.Sprintf("deflate %s %d", task.group, task.level), ms, total})
+				ms := measure(func() {
+					for _, i := range inputs {
+						c.pack(i.data, t.level)
+					}
+				})
+				rows = append(rows, row{c.name, fmt.Sprintf("%s deflate %s %d", f.name, t.group, t.level), ms, total})
+			}
 		}
 	}
 	must(json.NewEncoder(os.Stdout).Encode(rows))
 }
 
-// Both codecs reuse their state between calls, as a real Go program would.
+// All codecs reuse their state between calls, as a real Go program would.
 func standard() codec {
 	var reader io.ReadCloser
 	writers := map[int]*zlib.Writer{}
-	return codec{"compress/zlib", func(data []byte, level int) []byte {
+	return codec{"compress/flate", func(data []byte, level int) []byte {
 		var out bytes.Buffer
 		w := writers[level]
 		if w == nil {
@@ -117,6 +136,56 @@ func klauspost() codec {
 			reader = r
 		} else {
 			must(reader.(fast.Resetter).Reset(bytes.NewReader(data), nil))
+		}
+		return drain(reader, size)
+	}}
+}
+
+func standardRaw() codec {
+	var reader io.ReadCloser
+	writers := map[int]*flate.Writer{}
+	return codec{"compress/flate", func(data []byte, level int) []byte {
+		var out bytes.Buffer
+		w := writers[level]
+		if w == nil {
+			w, _ = flate.NewWriter(&out, level)
+			writers[level] = w
+		} else {
+			w.Reset(&out)
+		}
+		w.Write(data)
+		must(w.Close())
+		return out.Bytes()
+	}, func(data []byte, size int) []byte {
+		if reader == nil {
+			reader = flate.NewReader(bytes.NewReader(data))
+		} else {
+			must(reader.(flate.Resetter).Reset(bytes.NewReader(data), nil))
+		}
+		return drain(reader, size)
+	}}
+}
+
+func klauspostRaw() codec {
+	var reader io.ReadCloser
+	writers := map[int]*fastflate.Writer{}
+	return codec{"klauspost/compress", func(data []byte, level int) []byte {
+		var out bytes.Buffer
+		w := writers[level]
+		if w == nil {
+			w, _ = fastflate.NewWriter(&out, level)
+			writers[level] = w
+		} else {
+			w.Reset(&out)
+		}
+		w.Write(data)
+		must(w.Close())
+		return out.Bytes()
+	}, func(data []byte, size int) []byte {
+		if reader == nil {
+			reader = fastflate.NewReader(bytes.NewReader(data))
+		} else {
+			must(reader.(fastflate.Resetter).Reset(bytes.NewReader(data), nil))
 		}
 		return drain(reader, size)
 	}}

@@ -20,8 +20,12 @@ let rows = await run({
   deflate: await compile("deflate"),
   extra: {
     "node:zlib": {
-      pack: (data, level) => zlib.deflateSync(data, { level }),
-      unpack: (data) => zlib.inflateSync(data),
+      pack: (data, level, format) =>
+        format === "raw"
+          ? zlib.deflateRawSync(data, { level })
+          : zlib.deflateSync(data, { level }),
+      unpack: (data, format) =>
+        format === "raw" ? zlib.inflateRawSync(data) : zlib.inflateSync(data),
     },
   },
 });
