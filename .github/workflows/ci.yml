@@ -28,7 +28,6 @@ jobs:
           cache: false
       - name: Install Blood
         run: |
-          sudo apt-get install -y clang lld
           curl -fsSLO "https://raw.githubusercontent.com/anomalyco/blood/v$BLOOD_VERSION/tools/install/install.sh"
           echo "$BLOOD_INSTALL_SHA256  install.sh" | sha256sum -c -
           sh install.sh --version "$BLOOD_VERSION"

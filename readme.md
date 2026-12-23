@@ -106,7 +106,7 @@ Run `bun run build && bun run bench start` to test Bun, Chromium & workerd on yo
 
 ## Build
 
-Use [Blood](https://github.com/anomalyco/blood) 0.0.19, Clang 16+, `wasm-ld`, Binaryen 133 & Bun.
+Use [Blood](https://github.com/anomalyco/blood) 0.0.19, Clang 16+, Rust 1.100 (for its `wasm-ld`), Binaryen 133 & Bun.
 
 ```sh
 bun install

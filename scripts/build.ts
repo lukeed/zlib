@@ -5,7 +5,7 @@ import { $ } from "bun";
 const ROOT = join(import.meta.dir, "..");
 const OUT = join(ROOT, "dist");
 
-process.env.BLOOD_WASM_LD ??= Bun.which("wasm-ld") ?? (await rust());
+process.env.BLOOD_WASM_LD ??= await rust();
 
 await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT);
@@ -29,13 +29,10 @@ await writeFile(
   await Bun.file(join(ROOT, "package.dist.json")).text(),
 );
 
-/**
- * Rust ships the same linker, so a machine with Rust needs no separate LLVM
- * install.
- */
+/** Blood needs `wasm-ld` from LLVM 22 or later, and Rust ships one. */
 async function rust() {
   let sysroot = (await $`rustc --print sysroot`.text()).trim();
   let glob = new Bun.Glob("lib/rustlib/*/bin/gcc-ld/wasm-ld");
   for await (let file of glob.scan(sysroot)) return join(sysroot, file);
-  throw new Error("Install wasm-ld (part of LLVM's lld), or set BLOOD_WASM_LD");
+  throw new Error("Install Rust, or set BLOOD_WASM_LD");
 }
