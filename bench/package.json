@@ -11,7 +11,9 @@
   },
   "dependencies": {
     "fflate": "0.8.4",
-    "pako": "3.0.3"
+    "libdeflate-wasm": "1.0.0",
+    "pako": "3.0.3",
+    "tiny-inflate": "1.0.3"
   },
   "devDependencies": {
     "playwright-core": "1.63.0",

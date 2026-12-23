@@ -1,5 +1,7 @@
 import * as fflate from "fflate";
+import * as libdeflate from "libdeflate-wasm";
 import * as pako from "pako";
+import tiny from "tiny-inflate";
 
 import { Deflate } from "../../dist/deflate.js";
 import { Inflate } from "../../dist/inflate.js";
@@ -20,8 +22,11 @@ type Output = Uint8Array | Promise<Uint8Array>;
 export type Format = "zlib" | "raw";
 
 export type Codec = {
-  pack: (data: Data, level: Level, format: Format) => Output;
-  unpack: (data: Data, format: Format) => Output;
+  /** Leave out if the library only inflates. */
+  pack?: (data: Data, level: Level, format: Format) => Output;
+  unpack: (data: Data, format: Format, size: number) => Output;
+  /** Leave out if the library takes both. */
+  formats?: Format[];
   /** Leave out if the library takes any level. */
   levels?: Level[];
 };
@@ -30,6 +35,7 @@ export type Input = {
   groups: Record<string, Data>;
   inflate: WebAssembly.Module;
   deflate: WebAssembly.Module;
+  libdeflate: WebAssembly.Module;
   extra?: Record<string, Codec>;
   now?: () => Promise<number>;
 };
@@ -52,6 +58,7 @@ export async function run(input: Input): Promise<Row[]> {
   let { groups, extra, now = async () => performance.now() } = input;
   let i = new Inflate(input.inflate);
   let d = new Deflate(input.deflate);
+  libdeflate.initSync(input.libdeflate);
   let codecs: Record<string, Codec> = {
     "@lukeed/zlib": {
       pack: (data, level, format) => d[format](data, level),
@@ -73,6 +80,18 @@ export async function run(input: Input): Promise<Row[]> {
       unpack: (data, format) =>
         format === "raw" ? pako.inflateRaw(data) : pako.inflate(data),
     },
+    "tiny-inflate": {
+      unpack: (data, _, size) => tiny(data, new Uint8Array(size)),
+      formats: ["raw"],
+    },
+    "libdeflate-wasm": {
+      pack: (data, level, format) =>
+        format === "raw"
+          ? libdeflate.deflate(data, level)
+          : libdeflate.zlib(data, level),
+      unpack: (data, format) =>
+        format === "raw" ? libdeflate.inflate(data) : libdeflate.unzlib(data),
+    },
     "Compression Streams": {
       pack: (data, _, format) =>
         pipe(data, new CompressionStream(STREAMS[format])),
@@ -83,15 +102,17 @@ export async function run(input: Input): Promise<Row[]> {
     ...extra,
   };
   let rows: Row[] = [];
-  for (let [library, { pack, unpack, levels }] of Object.entries(codecs)) {
-    for (let format of ["zlib", "raw"] as const) {
+  for (let [library, codec] of Object.entries(codecs)) {
+    let { pack, unpack, levels, formats = ["zlib", "raw"] } = codec;
+    for (let format of formats) {
       for (let [group, file] of Object.entries(groups)) {
         let inputs = parse(file, format);
         for (let { data, packed } of inputs)
-          if (!same(await unpack(packed, format), data))
+          if (!same(await unpack(packed, format, data.length), data))
             throw new Error(`${library} inflates ${format} ${group} wrong`);
         let ms = await time(now, async () => {
-          for (let { packed } of inputs) await unpack(packed, format);
+          for (let { data, packed } of inputs)
+            await unpack(packed, format, data.length);
         });
         rows.push({
           library,
@@ -101,6 +122,7 @@ export async function run(input: Input): Promise<Row[]> {
         });
       }
     }
+    if (!pack) continue;
     for (let [format, group, level] of TASKS) {
       if (levels && !levels.includes(level)) continue;
       let inputs = parse(groups[group], format);

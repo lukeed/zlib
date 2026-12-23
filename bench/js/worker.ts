@@ -1,5 +1,6 @@
 import deflate from "./deflate.wasm";
 import inflate from "./inflate.wasm";
+import libdeflate from "./libdeflate.wasm";
 import { run } from "./suite";
 
 export default {
@@ -13,6 +14,8 @@ export default {
     };
     // A Worker's own clock only moves on I/O.
     let now = async () => Number(await (await fetch(`${origin}/clock`)).text());
-    return Response.json(await run({ groups, inflate, deflate, now }));
+    return Response.json(
+      await run({ groups, inflate, deflate, libdeflate, now }),
+    );
   },
 };

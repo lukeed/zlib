@@ -18,6 +18,7 @@ let rows = await run({
   },
   inflate: await compile("inflate"),
   deflate: await compile("deflate"),
+  libdeflate: await WebAssembly.compile(await read("out/js/libdeflate.wasm")),
   extra: {
     "node:zlib": {
       pack: (data, level, format) =>

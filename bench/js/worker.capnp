@@ -6,6 +6,7 @@ const config :Workerd.Config = (
       modules = [
         (name = "worker", esModule = embed "../out/js/worker.js"),
         (name = "./inflate.wasm", wasm = embed "../../dist/inflate.wasm"),
+        (name = "./libdeflate.wasm", wasm = embed "../out/js/libdeflate.wasm"),
         (name = "./deflate.wasm", wasm = embed "../../dist/deflate.wasm"),
       ],
       compatibilityDate = "2026-06-01",

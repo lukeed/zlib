@@ -14,6 +14,7 @@ let result = await Bun.build({
   external: ["*.wasm", "node:*"],
 });
 if (!result.success) throw new AggregateError(result.logs);
+await $`cp node_modules/libdeflate-wasm/dist/libdeflate.wasm out/js`;
 
 await $`go build -o ../out/bin/go .`.cwd(join(ROOT, "go"));
 await $`cargo build --release --locked --target-dir ../out/rust`.cwd(

@@ -9,4 +9,5 @@ export const rows = await run({
   groups: { large: await read("/large.bin"), small: await read("/small.bin") },
   inflate: await load("inflate"),
   deflate: await load("deflate"),
+  libdeflate: await load("libdeflate"),
 });

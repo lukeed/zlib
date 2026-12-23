@@ -87,7 +87,7 @@ function serve() {
       if (pathname === "/")
         return new Response("", { headers: { "content-type": "text/html" } });
       if (pathname === "/clock") return new Response(String(performance.now()));
-      let folder = pathname.endsWith(".wasm")
+      let folder = ["/inflate.wasm", "/deflate.wasm"].includes(pathname)
         ? "../dist"
         : pathname.endsWith(".bin")
           ? "out/data"

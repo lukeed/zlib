@@ -47,7 +47,7 @@ The files come from one pinned npm package, so you'll get the same bytes. The pa
 
 ## What's compared
 
-- **JavaScript:** `@lukeed/zlib`, [fflate](https://github.com/101arrowz/fflate), [pako](https://github.com/nodeca/pako), the built-in `CompressionStream`, and `node:zlib` where it exists.
+- **JavaScript:** `@lukeed/zlib`, [fflate](https://github.com/101arrowz/fflate), [pako](https://github.com/nodeca/pako), [tiny-inflate](https://github.com/foliojs/tiny-inflate) (raw inflate only), [libdeflate-wasm](https://www.npmjs.com/package/libdeflate-wasm), the built-in `CompressionStream`, and `node:zlib` where it exists.
 - **Blood:** the same codec as `@lukeed/zlib`, compiled to native code. The gap between the two is the price of WebAssembly.
 - **C:** [zlib](https://zlib.net) and [libdeflate](https://github.com/ebiggers/libdeflate), called from Rust.
 - **Rust:** [zlib-rs](https://github.com/trifectatechfoundation/zlib-rs) and [miniz_oxide](https://github.com/Frommi/miniz_oxide).

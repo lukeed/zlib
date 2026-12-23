@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Result } from "./run";
 
 const ROOT = join(import.meta.dir, "..");
+const NAME = "@lukeed/zlib";
 const ZLIB = [
   "zlib inflate large",
   "zlib inflate small",
@@ -33,7 +34,7 @@ let lines = [
     .map((pair) => pair.join(" "))
     .join(", ")}`,
   "",
-  "Times are medians in milliseconds, and lower is better.",
+  "Times are medians, and lower is better.",
 ];
 
 for (let name of Object.keys(runs))
@@ -47,7 +48,7 @@ lines.push(
   "",
   "## Output size",
   "",
-  "In KB, for zlib. A raw stream is 6 bytes smaller for each input.",
+  "For zlib. A raw stream is 6 bytes smaller for each input.",
   "",
   ...sizes(),
 );
@@ -75,14 +76,13 @@ function speed(tasks: string[], names: string[], base?: string): string[] {
         let row = runs[name].find(
           (row) => row.library === library && row.task === task,
         );
-        return row ? row.ms.toFixed(1) : "—";
+        return row ? `${row.ms.toFixed(1)} ms` : "—";
       }),
     ]);
-  if (base) add(`**@lukeed/zlib** (${base})`, base, "@lukeed/zlib");
+  if (base) add(`${NAME} — ${base}`, base, NAME);
   for (let name of names) {
     for (let library of new Set(runs[name]?.map((row) => row.library))) {
-      let label = library === "@lukeed/zlib" ? "**@lukeed/zlib**" : library;
-      add(base ? `${label} — ${name}` : label, name, library);
+      add(base ? `${library} — ${name}` : library, name, library);
     }
   }
   return table(["Library", ...tasks.map(short)], rows);
@@ -97,7 +97,7 @@ function sizes(): string[] {
         let row = runs[name].find(
           (row) => row.library === library && row.task === task,
         );
-        return row ? (row.bytes / 1000).toFixed(0) : "—";
+        return row ? `${(row.bytes / 1000).toFixed(0)} KB` : "—";
       });
       rows.push([`${library} — ${name}`, cells]);
     }
@@ -106,10 +106,15 @@ function sizes(): string[] {
 }
 
 function table(head: string[], rows: [string, string[]][]): string[] {
+  let used = rows.filter(([, cells]) => cells.some((cell) => cell !== "—"));
   return [
     `| ${head.join(" | ")} |`,
     `| --- |${" ---: |".repeat(head.length - 1)}`,
-    ...rows.map(([label, cells]) => `| ${label} | ${cells.join(" | ")} |`),
+    ...used.map(([label, cells]) => {
+      let bold = label.startsWith(NAME);
+      let row = [label, ...cells].map((cell) => (bold ? `**${cell}**` : cell));
+      return `| ${row.join(" | ")} |`;
+    }),
   ];
 }
 
