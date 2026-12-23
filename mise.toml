@@ -1,5 +1,5 @@
 [tools]
 "aqua:WebAssembly/binaryen" = "133"
-bun = "1.4.5"
+bun = "1.5.0"
 rust = "1.100.0"
 "packslip:github.com/lukeed/tidy" = "2.2.2"
