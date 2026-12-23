@@ -1,0 +1,78 @@
+namespace native
+
+struct Input { data: Vec<u8>, packed: Vec<u8> }
+
+fn main() needs { std.sys.Host } fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let dir = std.os.args()[0]
+        let large = parse(std.sys.Fs.read_os(std.path.OsPath.from_str("${dir}/large.bin"))?)
+        let small = parse(std.sys.Fs.read_os(std.path.OsPath.from_str("${dir}/small.bin"))?)
+        inflate("large", large)?
+        inflate("small", small)?
+        deflate("large", large, 1)?
+        deflate("large", large, 6)?
+        deflate("large", large, 9)?
+        deflate("small", small, 6)?
+    }
+}
+
+fn unpack(input: Input) -> Vec<u8> {
+    let options = std.compress.deflate.Options { max_out: input.data.len(), size_hint: input.data.len() }
+    let done = try std.compress.deflate.inflate_zlib(input.packed, options)
+    match done {
+        .Ok(out) => out
+        .Err(_) => []
+    }
+}
+
+fn inflate(group: str, inputs: Vec<Input>) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for input in inputs { assert unpack(input) == input.data }
+    let ns = measure(|| { for input in inputs { unpack(input).len().black_box() } })
+    std.sys.Stdio.write_out("inflate ${group}\t${ns}\t0\n")?
+}
+
+fn deflate(group: str, inputs: Vec<Input>, level: u8) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let size: u64 = 0
+    for input in inputs {
+        let packed = std.compress.deflate.deflate_zlib_level(input.data, level)
+        size += packed.len()
+        assert unpack(Input { data: input.data.clone(), packed: packed }) == input.data
+    }
+    let ns = measure(|| { for input in inputs { std.compress.deflate.deflate_zlib_level(input.data, level).len().black_box() } })
+    std.sys.Stdio.write_out("deflate ${group} ${level}\t${ns}\t${size}\n")?
+}
+
+fn measure(call: || -> ()) -> u64 {
+    let start = std.perf.now_ns()
+    loop {
+        call()
+        if std.perf.now_ns() - start >= 200000000 { break }
+    }
+    let samples: Vec<u64> = []
+    let total: u64 = 0
+    while samples.len() < 7 || (total < 400000000 && samples.len() < 1000) {
+        let from = std.perf.now_ns()
+        call()
+        let ns = std.perf.now_ns() - from
+        samples.push(ns)
+        total += ns
+    }
+    samples.sort()
+    samples[samples.len() / 2]
+}
+
+fn parse(file: Vec<u8>) -> Vec<Input> {
+    let inputs: Vec<Input> = []
+    let at: u64 = 4
+    for _ in 0..std.bytes.load_u32_le(file, 0) {
+        let size = std.bytes.load_u32_le(file, at).to_u64()
+        let length = std.bytes.load_u32_le(file, at + 4).to_u64()
+        at += 8
+        let data = file[at..at + size].to_vec()
+        at += size
+        let packed = file[at..at + length].to_vec()
+        at += length
+        inputs.push(Input { data: data, packed: packed })
+    }
+    inputs
+}

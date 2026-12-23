@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "bun run.ts"
+    "all": "bun run data && bun run build && bun run start && bun run report",
+    "build": "bun scripts/build.ts",
+    "data": "bun scripts/data.ts",
+    "report": "bun scripts/report.ts",
+    "start": "bun scripts/run.ts"
   },
   "dependencies": {
     "fflate": "0.8.4",

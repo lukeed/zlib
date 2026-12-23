@@ -1,4 +1,4 @@
 node_modules/
-/.blood/
+.blood/
 /dist/
 /bench/out/
