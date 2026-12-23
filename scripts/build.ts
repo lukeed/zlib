@@ -32,7 +32,7 @@ for (let name of ["inflate", "deflate"])
 await copyFile(join(ROOT, "src/wasm.d.ts"), join(OUT, "wasm.d.ts"));
 await writeFile(
   join(OUT, "package.json"),
-  await Bun.file(join(ROOT, "package.dist.json")).text(),
+  await Bun.file(join(ROOT, "src/package.json")).text(),
 );
 
 /** Blood needs `wasm-ld` from LLVM 22 or later, and Rust ships one. */

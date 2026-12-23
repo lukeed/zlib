@@ -2,17 +2,20 @@
   "private": true,
   "type": "module",
   "workspaces": [
+    "src",
     "bench"
   ],
   "scripts": {
     "bench": "bun run --cwd bench",
     "build": "bun scripts/build.ts",
     "format": "tidy up",
+    "release": "bunx bump --all",
     "test": "blood test --release && bun run build && bun test src",
     "typecheck": "tsc -p tsconfig.test.json"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
+    "bump": "1.2.0",
     "typescript": "7.0.2"
   }
 }

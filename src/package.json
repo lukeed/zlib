@@ -34,7 +34,13 @@
     },
     "./package.json": "./package.json"
   },
-  "keywords": ["deflate", "gzip", "inflate", "wasm", "zlib"],
+  "keywords": [
+    "deflate",
+    "gzip",
+    "inflate",
+    "wasm",
+    "zlib"
+  ],
   "imports": {
     "#inflate": {
       "workerd": "./inflate.source.js",
