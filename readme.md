@@ -16,8 +16,8 @@ bun add @lukeed/zlib
 
 Inflate & deflate are separate, so you only ship what you use.
 
-| Import          | WebAssembly |  gzip | brotli |
-| --------------- | ----------: | ----: | -----: |
+| Import                 | WebAssembly |  gzip | brotli |
+| ---------------------- | ----------: | ----: | -----: |
 | `@lukeed/zlib/inflate` |       63 KB | 26 KB |  22 KB |
 | `@lukeed/zlib/deflate` |      123 KB | 49 KB |  40 KB |
 
@@ -112,16 +112,16 @@ Bad input throws an `InflateError`. Its `code` is one of `"corrupt"`, `"truncate
 
 ## Benchmarks
 
-Four files (4.9 MB total), and 750 slices of 1 KB each. Times are medians in Chromium 153 on a shared AMD EPYC 9V45 machine, at level 6. `streams` is the built-in `CompressionStream` & `DecompressionStream`.
+Four files (4.9 MB total), and 750 slices of 1 KB each. Times are medians in Chromium 153 on an AMD EPYC 9V45, as zlib at level 6. `streams` is the built-in `CompressionStream` & `DecompressionStream`.
 
-| Task          | **@lukeed/zlib** |   fflate |     pako |  streams |
-| ------------- | ----------: | -------: | -------: | -------: |
-| inflate large |  **5.9 ms** |  30.8 ms |  21.1 ms |  15.2 ms |
-| deflate large | **46.4 ms** | 110.8 ms | 123.1 ms |  78.7 ms |
-| inflate small |  **5.2 ms** |  99.5 ms |  16.4 ms | 251.8 ms |
-| deflate small | **15.6 ms** |  52.4 ms |  92.6 ms | 276.9 ms |
+| Task          | **@lukeed/zlib** | libdeflate-wasm |  fflate |     pako |  streams |
+| ------------- | ---------------: | --------------: | ------: | -------: | -------: |
+| inflate large |       **5.2 ms** |          8.5 ms | 23.7 ms |  20.3 ms |  14.1 ms |
+| deflate large |      **29.0 ms** |         51.4 ms | 97.4 ms | 121.3 ms |  75.3 ms |
+| inflate small |       **3.7 ms** |          3.1 ms | 76.7 ms |  15.8 ms | 215.2 ms |
+| deflate small |      **11.0 ms** |         10.6 ms | 36.1 ms |  88.3 ms | 235.2 ms |
 
-The caveat is size. `fflate` is under 5 KB gzipped, so use that if download size matters more than speed.
+Two caveats. For tiny inputs, `libdeflate-wasm` is a bit faster. And `fflate` is under 5 KB gzipped, so use that if download size matters more than speed.
 
 There's more in [`bench/`](bench/readme.md), with Node, Bun, `workerd`, and native C, Rust, Go, Zig, Python & Blood.
 
